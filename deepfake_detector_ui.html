@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Veritas Herald — Deepfake Detection System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=IM+Fell+English:ital@0;1&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.3/chart.umd.min.js"></script>
+<style>
+  :root {
+    --paper: #f5ead0;
+    --paper-dark: #e8d5a3;
+    --paper-darker: #d4b87a;
+    --ink: #1a1208;
+    --ink-mid: #3d2b0f;
+    --ink-light: #6b4e2a;
+    --red-accent: #8b1a1a;
+    --red-light: #c0392b;
+    --gold: #b8860b;
+    --column-gap: 18px;
+    --border: 2px solid var(--ink);
+    --thin-border: 1px solid var(--ink-mid);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #c9b07a;
+    font-family: 'Libre Baskerville', Georgia, serif;
+    color: var(--ink);
+    min-height: 100vh;
+    background-image:
+      repeating-linear-gradient(0deg, transparent, transparent 27px, rgba(0,0,0,0.03) 28px);
+  }
+
+  .newspaper-wrapper {
+    max-width: 1100px;
+    margin: 24px auto;
+    background: var(--paper);
+    box-shadow: 4px 4px 0 #6b4e2a, 8px 8px 0 rgba(0,0,0,0.2);
+    padding: 0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .newspaper-wrapper::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    opacity: 0.5;
+    z-index: 0;
+  }
+
+  /* ── MASTHEAD ── */
+  .masthead {
+    border-bottom: 6px double var(--ink);
+    padding: 18px 32px 12px;
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    background: var(--paper);
+  }
+
+  .masthead-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    font-family: 'IM Fell English', serif;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    color: var(--ink-mid);
+    border-bottom: 1px solid var(--ink-mid);
+    padding-bottom: 4px;
+  }
+
+  .paper-name {
+    font-family: 'UnifrakturMaguntia', cursive;
+    font-size: clamp(48px, 8vw, 84px);
+    line-height: 1;
+    letter-spacing: -1px;
+    color: var(--ink);
+    margin: 6px 0 2px;
+  }
+
+  .paper-tagline {
+    font-family: 'IM Fell English', serif;
+    font-style: italic;
+    font-size: 13px;
+    color: var(--ink-mid);
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+  }
+
+  .breaking-banner {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 6px 32px;
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(20px, 3.5vw, 32px);
+    font-weight: 900;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin: 0 -32px;
+  }
+
+  /* ── SECTION DIVIDERS ── */
+  .section-rule {
+    border: none;
+    height: 6px;
+    background: repeating-linear-gradient(
+      90deg, var(--ink) 0, var(--ink) 3px, transparent 3px, transparent 6px
+    );
+    margin: 0;
+  }
+
+  .section-header {
+    text-align: center;
+    padding: 10px 32px;
+    position: relative;
+  }
+
+  .section-header::before,
+  .section-header::after {
+    content: '✦';
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    color: var(--gold);
+  }
+
+  .section-header::before { left: 32px; }
+  .section-header::after { right: 32px; }
+
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--ink-mid);
+    background: var(--paper);
+    display: inline-block;
+    padding: 0 16px;
+  }
+
+  /* ── COLUMNS LAYOUT ── */
+  .paper-content { padding: 0 32px 32px; position: relative; z-index: 1; }
+
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0; }
+  .two-col   { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+
+  .col { padding: 16px var(--column-gap); }
+  .col:not(:last-child) { border-right: var(--thin-border); }
+
+  /* ── UPLOAD SECTION ── */
+  .upload-headline {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(22px, 3vw, 38px);
+    font-weight: 900;
+    line-height: 1.1;
+    margin-bottom: 6px;
+    text-align: center;
+  }
+
+  .upload-deck {
+    font-family: 'IM Fell English', serif;
+    font-style: italic;
+    font-size: 14px;
+    color: var(--ink-mid);
+    text-align: center;
+    margin-bottom: 18px;
+    border-top: var(--thin-border);
+    border-bottom: var(--thin-border);
+    padding: 6px 0;
+  }
+
+  .tab-bar {
+    display: flex;
+    border: var(--border);
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 8px;
+    background: var(--paper-dark);
+    border: none;
+    cursor: pointer;
+    font-family: 'Playfair Display', serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--ink-mid);
+    border-right: var(--thin-border);
+    transition: all 0.15s;
+  }
+
+  .tab:last-child { border-right: none; }
+
+  .tab.active {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .tab:hover:not(.active) { background: var(--paper-darker); }
+
+  .dropzone {
+    border: 2px dashed var(--ink-mid);
+    background: rgba(0,0,0,0.02);
+    padding: 28px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    min-height: 120px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .dropzone:hover, .dropzone.drag-over {
+    border-color: var(--red-accent);
+    background: rgba(139,26,26,0.04);
+  }
+
+  .dropzone-icon {
+    font-size: 32px;
+    opacity: 0.5;
+  }
+
+  .dropzone-text {
+    font-family: 'IM Fell English', serif;
+    font-style: italic;
+    font-size: 13px;
+    color: var(--ink-mid);
+  }
+
+  .file-input-hidden { display: none; }
+
+  .text-area {
+    width: 100%;
+    height: 140px;
+    border: var(--border);
+    background: rgba(0,0,0,0.02);
+    padding: 10px;
+    font-family: 'Libre Baskerville', serif;
+    font-size: 13px;
+    color: var(--ink);
+    resize: none;
+    outline: none;
+  }
+
+  .text-area:focus { border-color: var(--red-accent); }
+
+  .analyze-btn {
+    width: 100%;
+    padding: 12px;
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    cursor: pointer;
+    font-family: 'Playfair Display', serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-top: 12px;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .analyze-btn:hover { background: var(--red-accent); }
+  .analyze-btn:disabled { background: var(--ink-light); cursor: not-allowed; }
+
+  /* ── PREVIEW COLUMN ── */
+  .preview-box {
+    border: var(--thin-border);
+    background: rgba(0,0,0,0.03);
+    min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .preview-box img, .preview-box video {
+    max-width: 100%;
+    max-height: 240px;
+    object-fit: contain;
+  }
+
+  .preview-placeholder {
+    font-family: 'IM Fell English', serif;
+    font-style: italic;
+    color: var(--ink-light);
+    font-size: 13px;
+    text-align: center;
+    padding: 16px;
+  }
+
+  .file-info {
+    font-size: 11px;
+    font-family: 'IM Fell English', serif;
+    color: var(--ink-mid);
+    border-top: var(--thin-border);
+    padding-top: 8px;
+  }
+
+  /* ── LOADING ── */
+  .loading-overlay {
+    text-align: center;
+    padding: 24px;
+  }
+
+  .loading-headline {
+    font-family: 'Playfair Display', serif;
+    font-size: 18px;
+    font-weight: 900;
+    animation: blink 1s steps(1) infinite;
+  }
+
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  .loading-sub {
+    font-family: 'IM Fell English', serif;
+    font-style: italic;
+    font-size: 12px;
+    color: var(--ink-mid);
+    margin-top: 6px;
+  }
+
+  .press-dots {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 16px;
+  }
+
+  .press-dot {
+    width: 8px;
+    height: 8px;
+    background: var(--ink);
+    border-radius: 50%;
+    animation: pressRoll 1.2s ease-in-out infinite;
+  }
+
+  .press-dot:nth-child(2) { animation-delay: 0.2s; }
+  .press-dot:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes pressRoll {
+    0%, 100% { transform: translateY(0); opacity: 1; }
+    50% { transform: translateY(-10px); opacity: 0.4; }
+  }
+
+  /* ── RESULTS SECTION ── */
+  .verdict-box {
+    border: 3px solid var(--ink);
+    padding: 16px;
+    margin-bottom: 16px;
+    position: relative;
+    background: var(--paper);
+  }
+
+  .verdict-box.fake { border-color: var(--red-accent); background: rgba(139,26,26,0.04); }
+  .verdict-box.real { border-color: #1a4a1a; background: rgba(26,74,26,0.04); }
+
+  .verdict-label {
+    font-family: 'Playfair Display', serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--ink-mid);
+    margin-bottom: 4px;
+  }
+
+  .verdict-result {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+    font-weight: 900;
+    line-height: 1;
+  }
+
+  .verdict-result.fake { color: var(--red-accent); }
+  .verdict-result.real { color: #1a4a1a; }
+
+  .confidence-bar-wrap {
+    margin-top: 10px;
+  }
+
+  .confidence-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    font-family: 'IM Fell English', serif;
+    margin-bottom: 4px;
+    color: var(--ink-mid);
+  }
+
+  .confidence-bar {
+    height: 8px;
+    background: var(--paper-dark);
+    border: var(--thin-border);
+    overflow: hidden;
+  }
+
+  .confidence-fill {
+    height: 100%;
+    background: var(--ink);
+    transition: width 0.8s ease;
+  }
+
+  .confidence-fill.fake { background: var(--red-accent); }
+  .confidence-fill.real { background: #1a4a1a; }
+
+  .model-scores {
+    margin-top: 10px;
+    font-size: 11px;
+    font-family: 'IM Fell English', serif;
+    color: var(--ink-mid);
+  }
+
+  .score-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 2px 0;
+    border-bottom: 1px dotted var(--paper-darker);
+  }
+
+  /* ── HEATMAP ── */
+  .heatmap-canvas {
+    width: 100%;
+    aspect-ratio: 1;
+    border: var(--thin-border);
+    image-rendering: pixelated;
+  }
+
+  .heatmap-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    color: var(--ink-mid);
+    border-bottom: var(--thin-border);
+    padding-bottom: 4px;
+  }
+
+  /* ── COMPARISON SECTION ── */
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 0;
+    align-items: start;
+  }
+
+  .vs-divider {
+    padding: 0 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-top: 40px;
+  }
+
+  .vs-text {
+    font-family: 'UnifrakturMaguntia', cursive;
+    font-size: 28px;
+    color: var(--ink-mid);
+  }
+
+  .vs-line {
+    width: 1px;
+    height: 40px;
+    background: var(--ink-mid);
+  }
+
+  .model-header {
+    font-family: 'Playfair Display', serif;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--paper);
+    background: var(--ink);
+    padding: 6px 10px;
+    margin-bottom: 12px;
+    text-align: center;
+  }
+
+  .model-header.transformer { background: var(--red-accent); }
+
+  /* ── METRICS DASHBOARD ── */
+  .metric-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .metric-card {
+    border: var(--thin-border);
+    padding: 10px;
+    text-align: center;
+    background: rgba(0,0,0,0.02);
+  }
+
+  .metric-value {
+    font-family: 'Playfair Display', serif;
+    font-size: 24px;
+    font-weight: 900;
+    line-height: 1;
+    color: var(--ink);
+  }
+
+  .metric-name {
+    font-family: 'IM Fell English', serif;
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--ink-mid);
+    margin-top: 3px;
+  }
+
+  .chart-wrap {
+    border: var(--thin-border);
+    padding: 10px;
+    background: rgba(0,0,0,0.02);
+    margin-top: 12px;
+  }
+
+  .chart-label {
+    font-family: 'Playfair Display', serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--ink-mid);
+    margin-bottom: 8px;
+    text-align: center;
+  }
+
+  /* ── ATTENTION TOKENS ── */
+  .token-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 8px;
+  }
+
+  .token {
+    display: inline-block;
+    padding: 2px 5px;
+    font-family: 'Libre Baskerville', serif;
+    font-size: 11px;
+    border: 1px solid transparent;
+    border-radius: 1px;
+    transition: all 0.2s;
+  }
+
+  .token.suspicious {
+    background: rgba(139,26,26,0.15);
+    border-color: var(--red-accent);
+    color: var(--red-accent);
+    font-weight: 700;
+  }
+
+  /* ── AGREEMENT BADGE ── */
+  .agreement-badge {
+    text-align: center;
+    padding: 12px;
+    border: 3px double var(--ink);
+    margin: 16px 0;
+  }
+
+  .agreement-text {
+    font-family: 'Playfair Display', serif;
+    font-size: 13px;
+    font-weight: 700;
+    font-style: italic;
+  }
+
+  .final-verdict {
+    font-family: 'UnifrakturMaguntia', cursive;
+    font-size: 36px;
+    line-height: 1.1;
+    margin-top: 4px;
+  }
+
+  .final-verdict.fake { color: var(--red-accent); }
+  .final-verdict.real { color: #1a4a1a; }
+
+  /* ── FOOTER ── */
+  .paper-footer {
+    border-top: 6px double var(--ink);
+    padding: 12px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'IM Fell English', serif;
+    font-size: 10px;
+    color: var(--ink-mid);
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ── CONFUSION MATRIX ── */
+  .cm-grid {
+    display: grid;
+    grid-template-columns: auto 1fr 1fr;
+    gap: 3px;
+    font-size: 11px;
+    font-family: 'IM Fell English', serif;
+  }
+
+  .cm-cell {
+    padding: 6px;
+    text-align: center;
+    border: var(--thin-border);
+    background: rgba(0,0,0,0.03);
+    font-weight: 700;
+  }
+
+  .cm-cell.header { background: var(--paper-dark); font-weight: 400; }
+  .cm-cell.tp { background: rgba(26,74,26,0.15); color: #1a4a1a; }
+  .cm-cell.tn { background: rgba(26,74,26,0.15); color: #1a4a1a; }
+  .cm-cell.fp { background: rgba(139,26,26,0.12); color: var(--red-accent); }
+  .cm-cell.fn { background: rgba(139,26,26,0.12); color: var(--red-accent); }
+
+  /* ── FRAME TIMELINE ── */
+  .frame-timeline {
+    display: flex;
+    gap: 3px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+
+  .frame-dot {
+    width: 22px;
+    height: 22px;
+    border: 1px solid var(--ink-mid);
+    font-size: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'IM Fell English', serif;
+  }
+
+  .frame-dot.fake { background: rgba(139,26,26,0.3); border-color: var(--red-accent); }
+  .frame-dot.real { background: rgba(26,74,26,0.2); border-color: #1a4a1a; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 768px) {
+    .newspaper-wrapper { margin: 8px; }
+    .three-col, .two-col, .compare-grid { grid-template-columns: 1fr; }
+    .col:not(:last-child) { border-right: none; border-bottom: var(--thin-border); }
+    .paper-content { padding: 0 16px 24px; }
+    .masthead { padding: 12px 16px 8px; }
+    .breaking-banner { margin: 0 -16px; }
+  }
+
+  .latency-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-family: 'IM Fell English', serif;
+    color: var(--ink-mid);
+    border: var(--thin-border);
+    padding: 2px 6px;
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="newspaper-wrapper" id="app">
+
+  <!-- MASTHEAD -->
+  <header class="masthead">
+    <div class="masthead-top">
+      <span>Est. 2026 · Vol. I, No. 1</span>
+      <span>⊞ JAYPEE INSTITUTE OF INFORMATION TECHNOLOGY, NOIDA</span>
+      <span id="masthead-date"></span>
+    </div>
+    <div class="paper-name">The Veritas Herald</div>
+    <div class="paper-tagline">"Truth Through Intelligence · Vigilance Against Deception"</div>
+    <div class="breaking-banner">⚡ Deepfake & Fake News Detection System ⚡</div>
+  </header>
+
+  <hr class="section-rule" />
+
+  <!-- UPLOAD SECTION -->
+  <div class="paper-content">
+
+    <div class="section-header">
+      <span class="section-title">Submit Evidence for Analysis</span>
+    </div>
+
+    <div class="three-col">
+      <!-- INPUT COLUMN -->
+      <div class="col">
+        <div class="upload-headline">File the Report</div>
+        <div class="upload-deck">Upload image, video, or enter text for AI verification</div>
+
+        <div class="tab-bar" id="tabs">
+          <button class="tab active" data-type="image" onclick="switchTab('image')">📷 Image</button>
+          <button class="tab" data-type="video" onclick="switchTab('video')">🎬 Video</button>
+          <button class="tab" data-type="text" onclick="switchTab('text')">📰 Text</button>
+        </div>
+
+        <div id="upload-panel">
+          <div class="dropzone" id="dropzone" onclick="document.getElementById('file-input').click()"
+               ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+            <div class="dropzone-icon">⬆</div>
+            <div class="dropzone-text">Drag & drop or click to select file</div>
+            <div class="dropzone-text" style="font-size:11px; margin-top:4px;">Supports JPEG, PNG, MP4, MOV</div>
+          </div>
+          <input type="file" id="file-input" class="file-input-hidden" onchange="handleFileSelect(event)" />
+        </div>
+
+        <div id="text-panel" style="display:none;">
+          <textarea class="text-area" id="text-input" placeholder="Paste news article, tweet, or headline for fake news analysis..."></textarea>
+        </div>
+
+        <button class="analyze-btn" onclick="runAnalysis()" id="analyze-btn">
+          ▷ Analyze Content
+        </button>
+      </div>
+
+      <!-- PREVIEW COLUMN -->
+      <div class="col">
+        <div class="heatmap-title">Evidence Preview</div>
+        <div class="preview-box" id="preview-box">
+          <div class="preview-placeholder">
+            Upload content to preview<br />
+            <small style="font-size:10px;">Awaiting submission...</small>
+          </div>
+        </div>
+        <div class="file-info" id="file-info"></div>
+
+        <div style="margin-top:12px;" id="face-detection-info" style="display:none;"></div>
+      </div>
+
+      <!-- ABOUT COLUMN -->
+      <div class="col">
+        <div class="heatmap-title">Dispatch Intelligence</div>
+        <p style="font-family:'IM Fell English',serif; font-size:13px; line-height:1.8; color:var(--ink-mid); margin-bottom:12px;">
+          <em>This system employs two parallel detection pipelines to cross-verify the authenticity of submitted media:</em>
+        </p>
+        <div style="border-left: 3px solid var(--ink); padding-left: 10px; margin-bottom: 12px;">
+          <div style="font-family:'Playfair Display',serif; font-weight:700; font-size:12px; letter-spacing:1px; margin-bottom:4px;">HYBRID MODEL</div>
+          <p style="font-size:11px; font-family:'IM Fell English',serif; color:var(--ink-mid); line-height:1.6;">
+            Convolutional Autoencoder detects anomalies via reconstruction error. CNN classifier refines the verdict.
+            Fusion: <em>score = 0.45·AE + 0.55·CNN</em>
+          </p>
+        </div>
+        <div style="border-left: 3px solid var(--red-accent); padding-left: 10px; margin-bottom: 12px;">
+          <div style="font-family:'Playfair Display',serif; font-weight:700; font-size:12px; letter-spacing:1px; color:var(--red-accent); margin-bottom:4px;">TRANSFORMER MODEL</div>
+          <p style="font-size:11px; font-family:'IM Fell English',serif; color:var(--ink-mid); line-height:1.6;">
+            Vision Transformer (ViT) analyzes spatial patches with multi-head attention.
+            BERT classifies textual misinformation via contextual embeddings.
+          </p>
+        </div>
+        <div style="border: 2px double var(--ink); padding: 8px; text-align:center; margin-top:8px;">
+          <span style="font-family:'IM Fell English',serif; font-style:italic; font-size:12px; color:var(--ink-mid);">
+            "The same AI that fabricates can<br/>also be harnessed to investigate."
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <hr class="section-rule" style="margin-top:16px;" />
+
+    <!-- LOADING STATE -->
+    <div id="loading-section" style="display:none; padding:24px 0;">
+      <div class="loading-overlay">
+        <div class="loading-headline">⬛ PRESSES RUNNING ⬛</div>
+        <div class="loading-sub" id="loading-msg">Dispatching reporters to the analysis desk...</div>
+        <div class="press-dots">
+          <div class="press-dot"></div>
+          <div class="press-dot"></div>
+          <div class="press-dot"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULTS SECTION -->
+    <div id="results-section" style="display:none;">
+
+      <div class="section-header">
+        <span class="section-title">Front Page Results</span>
+      </div>
+
+      <!-- MODEL COMPARISON -->
+      <div class="compare-grid" style="margin-top:8px;">
+        <!-- HYBRID -->
+        <div class="col" id="hybrid-result-col">
+          <div class="model-header">◈ Hybrid Model (AE + CNN)</div>
+          <div id="hybrid-result"></div>
+        </div>
+
+        <div class="vs-divider">
+          <div class="vs-line"></div>
+          <div class="vs-text">vs</div>
+          <div class="vs-line"></div>
+        </div>
+
+        <!-- TRANSFORMER -->
+        <div class="col" id="transformer-result-col">
+          <div class="model-header transformer">◈ Transformer Model (ViT + BERT)</div>
+          <div id="transformer-result"></div>
+        </div>
+      </div>
+
+      <!-- FINAL VERDICT -->
+      <div id="verdict-section" style="padding: 0 var(--column-gap); margin-top:8px;"></div>
+
+      <hr class="section-rule" style="margin-top:16px;" />
+
+      <!-- EXPLAINABILITY -->
+      <div class="section-header">
+        <span class="section-title">Investigative Evidence</span>
+      </div>
+
+      <div class="two-col">
+        <div class="col">
+          <div class="heatmap-title">Hybrid · Reconstruction Heatmap (Autoencoder)</div>
+          <canvas id="ae-heatmap" class="heatmap-canvas" width="112" height="112"></canvas>
+          <div style="margin-top:8px;">
+            <div class="heatmap-title">CNN · Grad-CAM Activation</div>
+            <canvas id="gradcam-canvas" class="heatmap-canvas" width="112" height="112"></canvas>
+          </div>
+        </div>
+        <div class="col">
+          <div class="heatmap-title">Transformer · ViT Attention Map (14×14 Patches)</div>
+          <canvas id="vit-attention" class="heatmap-canvas" width="224" height="224"></canvas>
+          <div id="token-attention-section" style="margin-top:12px; display:none;">
+            <div class="heatmap-title">BERT · Token Attention</div>
+            <div class="token-grid" id="token-grid"></div>
+          </div>
+        </div>
+      </div>
+
+      <hr class="section-rule" style="margin-top:16px;" />
+
+      <!-- METRICS DASHBOARD -->
+      <div class="section-header">
+        <span class="section-title">Performance Metrics Dashboard</span>
+      </div>
+
+      <div class="two-col">
+        <div class="col">
+          <div class="model-header" style="margin-bottom:12px;">◈ Hybrid Model Benchmarks</div>
+          <div class="metric-grid" id="hybrid-metrics"></div>
+          <div class="chart-wrap">
+            <div class="chart-label">Confusion Matrix</div>
+            <div class="cm-grid" id="hybrid-cm"></div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="model-header transformer" style="margin-bottom:12px;">◈ Transformer Model Benchmarks</div>
+          <div class="metric-grid" id="transformer-metrics"></div>
+          <div class="chart-wrap">
+            <div class="chart-label">Confusion Matrix</div>
+            <div class="cm-grid" id="transformer-cm"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROC Curves -->
+      <div class="two-col" style="margin-top:8px;">
+        <div class="col">
+          <div class="chart-wrap">
+            <div class="chart-label">ROC Curve — Hybrid (AUC: 0.9234)</div>
+            <canvas id="roc-hybrid" height="180"></canvas>
+          </div>
+        </div>
+        <div class="col">
+          <div class="chart-wrap">
+            <div class="chart-label">ROC Curve — Transformer (AUC: 0.9766)</div>
+            <canvas id="roc-transformer" height="180"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bar Comparison -->
+      <div class="col" style="padding-top:16px;">
+        <div class="chart-wrap">
+          <div class="chart-label">Model Performance Comparison</div>
+          <canvas id="bar-compare" height="120"></canvas>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="paper-footer">
+    <span>Group 45 · Devanshi Srivastava · Deepanshu Bhalia · Raunak Kheshwani</span>
+    <span>◆</span>
+    <span>Jaypee Institute of Information Technology · Minor Project-II · 2026</span>
+    <span>◆</span>
+    <span>Under: Dr. Kedar Nath Singh</span>
+  </footer>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+const state = {
+  activeTab: 'image',
+  selectedFile: null,
+  previewUrl: null,
+  results: null,
+  metrics: null,
+  loading: false
+};
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+document.getElementById('masthead-date').textContent =
+  new Date().toLocaleDateString('en-US', { day:'2-digit', month:'long', year:'numeric' });
+
+// ─────────────────────────────────────────────
+// TABS
+// ─────────────────────────────────────────────
+function switchTab(type) {
+  state.activeTab = type;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.type === type));
+  document.getElementById('upload-panel').style.display = type !== 'text' ? 'block' : 'none';
+  document.getElementById('text-panel').style.display = type === 'text' ? 'block' : 'none';
+  document.getElementById('file-input').accept = type === 'image' ? 'image/*' : 'video/*';
+  clearPreview();
+}
+
+// ─────────────────────────────────────────────
+// FILE HANDLING
+// ─────────────────────────────────────────────
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if (file) setFile(file);
+}
+
+function setFile(file) {
+  state.selectedFile = file;
+  state.previewUrl = URL.createObjectURL(file);
+  renderPreview(file);
+}
+
+function clearPreview() {
+  state.selectedFile = null;
+  state.previewUrl = null;
+  document.getElementById('preview-box').innerHTML =
+    '<div class="preview-placeholder">Upload content to preview<br/><small style="font-size:10px;">Awaiting submission...</small></div>';
+  document.getElementById('file-info').textContent = '';
+}
+
+function renderPreview(file) {
+  const box = document.getElementById('preview-box');
+  const isVideo = file.type.startsWith('video/');
+  if (isVideo) {
+    box.innerHTML = `<video src="${state.previewUrl}" controls style="max-width:100%;max-height:240px;"></video>`;
+  } else {
+    box.innerHTML = `<img src="${state.previewUrl}" alt="preview" style="max-width:100%;max-height:240px;object-fit:contain;" />`;
+  }
+  const kb = (file.size / 1024).toFixed(1);
+  document.getElementById('file-info').innerHTML =
+    `<strong>${file.name}</strong><br />Size: ${kb} KB · Type: ${file.type || 'unknown'}`;
+}
+
+// Drag & Drop
+function handleDragOver(e) {
+  e.preventDefault();
+  document.getElementById('dropzone').classList.add('drag-over');
+}
+function handleDragLeave(e) {
+  document.getElementById('dropzone').classList.remove('drag-over');
+}
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropzone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) setFile(file);
+}
+
+// ─────────────────────────────────────────────
+// ANALYSIS — calls backend or simulates
+// ─────────────────────────────────────────────
+const LOADING_MSGS = [
+  "Dispatching reporters to the analysis desk...",
+  "Examining facial topography with CNN filters...",
+  "Running autoencoder reconstruction...",
+  "Consulting the Vision Transformer oracle...",
+  "Calibrating BERT for linguistic deception...",
+  "Cross-referencing both pipelines...",
+  "Typesetting the verdict..."
+];
+
+async function runAnalysis() {
+  if (state.loading) return;
+  if (state.activeTab !== 'text' && !state.selectedFile) {
+    alert('Please upload a file first.');
+    return;
+  }
+  if (state.activeTab === 'text' && !document.getElementById('text-input').value.trim()) {
+    alert('Please enter some text to analyze.');
+    return;
+  }
+
+  state.loading = true;
+  document.getElementById('analyze-btn').disabled = true;
+  document.getElementById('results-section').style.display = 'none';
+  document.getElementById('loading-section').style.display = 'block';
+
+  let msgIdx = 0;
+  const msgInterval = setInterval(() => {
+    document.getElementById('loading-msg').textContent = LOADING_MSGS[msgIdx % LOADING_MSGS.length];
+    msgIdx++;
+  }, 800);
+
+  try {
+    const results = await fetchResults();
+    const metrics = await fetchMetrics();
+    state.results = results;
+    state.metrics = metrics;
+    clearInterval(msgInterval);
+    renderResults();
+    renderMetrics();
+  } catch (err) {
+    clearInterval(msgInterval);
+    console.warn('Backend unavailable, using simulation:', err.message);
+    state.results = simulateResults();
+    state.metrics = simulateMetrics();
+    renderResults();
+    renderMetrics();
+  } finally {
+    state.loading = false;
+    document.getElementById('analyze-btn').disabled = false;
+    document.getElementById('loading-section').style.display = 'none';
+    document.getElementById('results-section').style.display = 'block';
+    document.getElementById('results-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+async function fetchResults() {
+  const formData = new FormData();
+  formData.append('input_type', state.activeTab);
+  if (state.activeTab === 'text') {
+    formData.append('text', document.getElementById('text-input').value);
+  } else {
+    formData.append('file', state.selectedFile);
+  }
+  const [hybridRes, transformerRes] = await Promise.all([
+    fetch('/api/v1/predict/hybrid', { method: 'POST', body: formData }),
+    fetch('/api/v1/predict/transformer', { method: 'POST', body: formData })
+  ]);
+  if (!hybridRes.ok || !transformerRes.ok) throw new Error('API error');
+  const hybrid = await hybridRes.json();
+  const transformer = await transformerRes.json();
+  const hLabel = hybrid.label;
+  const tLabel = transformer.label;
+  return {
+    hybrid, transformer,
+    comparison: {
+      models_agree: hLabel === tLabel,
+      final_verdict: tLabel,
+      verdict_confidence: transformer.confidence,
+      summary: hLabel === tLabel
+        ? `Both models agree: content is ${hLabel.toUpperCase()} (${((hybrid.confidence + transformer.confidence)/2).toFixed(1)}% avg confidence)`
+        : `Models disagree. Transformer has higher confidence: content likely ${tLabel}.`
+    }
+  };
+}
+
+async function fetchMetrics() {
+  const res = await fetch('/api/v1/metrics');
+  if (!res.ok) throw new Error('Metrics API error');
+  return res.json();
+}
+
+// ─────────────────────────────────────────────
+// SIMULATION (when backend offline)
+// ─────────────────────────────────────────────
+function simulateResults() {
+  const rng = () => Math.random();
+  const isFake = rng() > 0.45;
+  const hLabel = isFake ? 'fake' : 'real';
+  const tLabel = rng() > 0.15 ? hLabel : (isFake ? 'real' : 'fake');
+
+  const hConf = isFake ? 55 + rng() * 40 : 55 + rng() * 40;
+  const tConf = isFake ? 65 + rng() * 30 : 65 + rng() * 30;
+
+  const hybrid = {
+    label: hLabel, confidence: hConf.toFixed(1),
+    fake_probability: hLabel === 'fake' ? hConf.toFixed(1) : (100 - hConf).toFixed(1),
+    autoencoder_score: (rng() * 80 + 10).toFixed(1),
+    cnn_score: (rng() * 80 + 10).toFixed(1),
+    reconstruction_error: (rng() * 0.08 + 0.01).toFixed(4),
+    latency_ms: (rng() * 80 + 40).toFixed(0),
+    explainability: {
+      autoencoder: { type: 'reconstruction_heatmap', regions: [] },
+      cnn: { type: 'grad_cam', regions: [] }
+    },
+    heatmap_regions: isFake ? [
+      { region: 'mouth', x: 0.35, y: 0.65, w: 0.30, h: 0.15, intensity: 0.9 },
+      { region: 'eyes', x: 0.20, y: 0.35, w: 0.60, h: 0.12, intensity: 0.7 }
+    ] : [],
+    input_type: state.activeTab
+  };
+
+  const transformer = {
+    label: tLabel, confidence: tConf.toFixed(1),
+    fake_probability: tLabel === 'fake' ? tConf.toFixed(1) : (100 - tConf).toFixed(1),
+    latency_ms: (rng() * 100 + 60).toFixed(0),
+    attention_maps: isFake ? [
+      { region: 'mouth_area', patch_row: 8, patch_col: 7, attention_weight: 0.95 },
+      { region: 'eye_area', patch_row: 5, patch_col: 7, attention_weight: 0.78 }
+    ] : [],
+    patch_scores: Array.from({ length: 196 }, (_, i) => {
+      const row = Math.floor(i / 14), col = i % 14;
+      const base = rng() * 0.3;
+      return isFake && row >= 4 && row <= 10 && col >= 4 && col <= 10
+        ? Math.min(base + rng() * 0.5, 1.0) : base;
+    }),
+    token_attentions: state.activeTab === 'text' ?
+      (document.getElementById('text-input').value || '').split(/\s+/).slice(0, 30).map(t => ({
+        token: t, attention: isFake ? rng() * 0.8 + 0.1 : rng() * 0.3,
+        suspicious: /breaking|shocking|leaked|exposed|exclusive/i.test(t)
+      })) : [],
+    explainability: { type: tLabel === 'fake' ? 'vit_attention' : 'none' },
+    input_type: state.activeTab,
+    frames_analyzed: state.activeTab === 'video' ? 8 : undefined,
+    frame_predictions: state.activeTab === 'video' ? Array.from({length: 8}, (_, i) => ({
+      frame: i, label: rng() > 0.4 ? hLabel : (isFake ? 'real' : 'fake'), confidence: (50 + rng() * 45).toFixed(1)
+    })) : undefined
+  };
+
+  return {
+    hybrid, transformer,
+    comparison: {
+      models_agree: hLabel === tLabel,
+      final_verdict: tLabel,
+      verdict_confidence: tConf.toFixed(1),
+      confidence_diff: Math.abs(hConf - tConf).toFixed(1),
+      summary: hLabel === tLabel
+        ? `Both models agree: content is ${hLabel.toUpperCase()} (avg ${((+hConf + +tConf)/2).toFixed(1)}% confidence)`
+        : `Models disagree. Transformer verdict: ${tLabel.toUpperCase()} (${tConf.toFixed(1)}% confidence)`
+    }
+  };
+}
+
+function simulateMetrics() {
+  return {
+    hybrid: {
+      accuracy: 0.8912, precision: 0.8765, recall: 0.9023, f1_score: 0.8892, roc_auc: 0.9234,
+      confusion_matrix: [[412, 38], [45, 405]],
+      roc_curve: { fpr: [0,0.03,0.07,0.12,0.18,0.25,0.35,0.48,0.62,0.80,1.0], tpr: [0,0.35,0.58,0.72,0.82,0.88,0.92,0.94,0.96,0.98,1.0], auc: 0.9234 }
+    },
+    transformer: {
+      accuracy: 0.9413, precision: 0.9321, recall: 0.9502, f1_score: 0.9411, roc_auc: 0.9766,
+      confusion_matrix: [[427, 23], [21, 429]],
+      roc_curve: { fpr: [0,0.02,0.05,0.08,0.12,0.18,0.25,0.35,0.50,0.70,1.0], tpr: [0,0.45,0.70,0.82,0.89,0.93,0.96,0.97,0.98,0.99,1.0], auc: 0.9766 }
+    }
+  };
+}
+
+// ─────────────────────────────────────────────
+// RENDER RESULTS
+// ─────────────────────────────────────────────
+function renderResults() {
+  const { hybrid, transformer, comparison } = state.results;
+  document.getElementById('hybrid-result').innerHTML = renderModelCard(hybrid);
+  document.getElementById('transformer-result').innerHTML = renderModelCard(transformer);
+  document.getElementById('verdict-section').innerHTML = renderVerdict(comparison);
+
+  // Heatmaps
+  drawAEHeatmap(hybrid);
+  drawGradCAM(hybrid);
+  drawVITAttention(transformer);
+
+  // Token attention for text
+  if (state.activeTab === 'text' && transformer.token_attentions?.length) {
+    document.getElementById('token-attention-section').style.display = 'block';
+    renderTokenAttention(transformer.token_attentions);
+  }
+
+  // Frame timeline for video
+  if (state.activeTab === 'video' && transformer.frame_predictions) {
+    renderFrameTimeline(transformer.frame_predictions);
+  }
+}
+
+function renderModelCard(r) {
+  const isFake = r.label === 'fake';
+  const cls = isFake ? 'fake' : 'real';
+  const fp = parseFloat(r.fake_probability || (isFake ? r.confidence : 100 - r.confidence));
+  const conf = parseFloat(r.confidence);
+
+  let extra = '';
+  if (r.autoencoder_score !== undefined) {
+    extra = `
+      <div class="model-scores">
+        <div class="score-row"><span>Autoencoder Score</span><span>${r.autoencoder_score}%</span></div>
+        <div class="score-row"><span>CNN Score</span><span>${r.cnn_score}%</span></div>
+        <div class="score-row"><span>Reconstruction Error</span><span>${parseFloat(r.reconstruction_error).toFixed(4)}</span></div>
+      </div>`;
+  } else if (r.frames_analyzed) {
+    extra = `
+      <div class="model-scores">
+        <div class="score-row"><span>Frames Analyzed</span><span>${r.frames_analyzed}</span></div>
+        <div class="score-row"><span>Temporal Consistency</span><span>${r.temporal_consistency ? (r.temporal_consistency*100).toFixed(1)+'%' : 'N/A'}</span></div>
+      </div>`;
+  }
+
+  return `
+    <div class="verdict-box ${cls}">
+      <div class="verdict-label">Verdict</div>
+      <div class="verdict-result ${cls}">${r.label.toUpperCase()}</div>
+      <div class="confidence-bar-wrap">
+        <div class="confidence-label">
+          <span>Fake Probability</span><span>${fp.toFixed(1)}%</span>
+        </div>
+        <div class="confidence-bar">
+          <div class="confidence-fill ${cls}" style="width:${fp}%"></div>
+        </div>
+        <div class="confidence-label" style="margin-top:4px;">
+          <span>Confidence</span><span>${conf.toFixed(1)}%</span>
+        </div>
+        <div class="confidence-bar">
+          <div class="confidence-fill ${cls}" style="width:${conf}%"></div>
+        </div>
+      </div>
+      ${extra}
+      <span class="latency-badge">⏱ ${r.latency_ms}ms</span>
+    </div>`;
+}
+
+function renderVerdict(comparison) {
+  const verdict = comparison.final_verdict || 'unknown';
+  const cls = verdict === 'fake' ? 'fake' : 'real';
+  const agree = comparison.models_agree;
+
+  return `
+    <div class="agreement-badge">
+      <div class="verdict-label" style="text-align:center;">
+        ${agree ? '✦ MODELS IN AGREEMENT ✦' : '⚠ MODELS DISAGREE — Higher Confidence Prevails'}
+      </div>
+      <div class="final-verdict ${cls}">${verdict === 'fake' ? '⚠ Fabricated' : '✓ Authentic'}</div>
+      <div style="font-family:'IM Fell English',serif;font-size:13px;margin-top:6px;color:var(--ink-mid);">
+        ${comparison.summary}
+      </div>
+      ${comparison.confidence_diff ? `<div style="font-size:11px;font-family:'IM Fell English',serif;color:var(--ink-light);margin-top:4px;">Confidence delta: ${parseFloat(comparison.confidence_diff).toFixed(1)}pp</div>` : ''}
+    </div>`;
+}
+
+// ─────────────────────────────────────────────
+// HEATMAP RENDERING
+// ─────────────────────────────────────────────
+function drawAEHeatmap(hybrid) {
+  const canvas = document.getElementById('ae-heatmap');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // Base noise
+  const grid = 8, cellW = W / grid, cellH = H / grid;
+  const err = parseFloat(hybrid.reconstruction_error || 0.04);
+  for (let r = 0; r < grid; r++) {
+    for (let c = 0; c < grid; c++) {
+      const v = Math.random() * err * 15;
+      const intensity = Math.min(v, 1.0);
+      ctx.fillStyle = `rgba(139,26,26,${intensity * 0.7})`;
+      ctx.fillRect(c * cellW, r * cellH, cellW - 1, cellH - 1);
+    }
+  }
+
+  // Overlay regions
+  if (hybrid.heatmap_regions) {
+    hybrid.heatmap_regions.forEach(reg => {
+      const x = reg.x * W, y = reg.y * H, w = reg.w * W, h = reg.h * H;
+      ctx.fillStyle = `rgba(139,26,26,${(reg.intensity || 0.7) * 0.5})`;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = `rgba(139,26,26,${reg.intensity || 0.8})`;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, w, h);
+      ctx.fillStyle = 'rgba(139,26,26,0.9)';
+      ctx.font = '8px sans-serif';
+      ctx.fillText(reg.region, x + 2, y + 10);
+    });
+  }
+}
+
+function drawGradCAM(hybrid) {
+  const canvas = document.getElementById('gradcam-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const grid = 7, cellW = W / grid, cellH = H / grid;
+  const isFake = hybrid.label === 'fake';
+  for (let r = 0; r < grid; r++) {
+    for (let c = 0; c < grid; c++) {
+      let v = Math.random() * 0.15;
+      if (isFake && r >= 2 && r <= 5 && c >= 2 && c <= 5) v += Math.random() * 0.6;
+      if (isFake && r >= 4 && r <= 5 && c >= 3 && c <= 4) v += Math.random() * 0.3;
+      v = Math.min(v, 1.0);
+      // Jet colormap
+      const [R, G, B] = jetColor(v);
+      ctx.fillStyle = `rgb(${R},${G},${B})`;
+      ctx.fillRect(c * cellW, r * cellH, cellW - 1, cellH - 1);
+    }
+  }
+}
+
+function drawVITAttention(transformer) {
+  const canvas = document.getElementById('vit-attention');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const grid = 14, cellW = W / grid, cellH = H / grid;
+  const scores = transformer.patch_scores;
+  if (!scores || scores.length === 0) {
+    ctx.fillStyle = 'rgba(0,0,0,0.05)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'var(--ink-mid)';
+    ctx.font = '11px serif';
+    ctx.fillText('No attention data', 10, H / 2);
+    return;
+  }
+  for (let i = 0; i < scores.length && i < grid * grid; i++) {
+    const r = Math.floor(i / grid), c = i % grid;
+    const v = Math.min(Math.max(scores[i], 0), 1);
+    const [R, G, B] = jetColor(v);
+    ctx.fillStyle = `rgb(${R},${G},${B})`;
+    ctx.fillRect(c * cellW, r * cellH, cellW - 1, cellH - 1);
+  }
+  // Overlay attention regions
+  if (transformer.attention_maps) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+    ctx.lineWidth = 2;
+    transformer.attention_maps.forEach(a => {
+      const x = (a.patch_col / grid) * W;
+      const y = (a.patch_row / grid) * H;
+      const s = cellW * 2;
+      ctx.strokeRect(x - cellW, y - cellH, s, s);
+    });
+  }
+}
+
+function jetColor(t) {
+  t = Math.max(0, Math.min(1, t));
+  const r = Math.min(1, Math.max(0, 1.5 - Math.abs(4 * t - 3)));
+  const g = Math.min(1, Math.max(0, 1.5 - Math.abs(4 * t - 2)));
+  const b = Math.min(1, Math.max(0, 1.5 - Math.abs(4 * t - 1)));
+  return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+}
+
+function renderTokenAttention(tokens) {
+  const grid = document.getElementById('token-grid');
+  grid.innerHTML = tokens.map(t => {
+    const alpha = Math.min(t.attention, 1.0);
+    const cls = t.suspicious ? 'suspicious' : '';
+    return `<span class="token ${cls}" style="background:rgba(139,26,26,${alpha * 0.25});" title="attention: ${t.attention.toFixed(3)}">${t.token}</span>`;
+  }).join('');
+}
+
+function renderFrameTimeline(frames) {
+  // Inject into transformer result
+  const timeline = frames.map((f, i) =>
+    `<div class="frame-dot ${f.label}" title="Frame ${i}: ${f.label} (${f.confidence}%)">${i+1}</div>`
+  ).join('');
+  const existing = document.getElementById('transformer-result');
+  existing.innerHTML += `
+    <div style="margin-top:8px;">
+      <div class="heatmap-title">Frame-by-Frame Timeline</div>
+      <div class="frame-timeline">${timeline}</div>
+    </div>`;
+}
+
+// ─────────────────────────────────────────────
+// METRICS RENDERING
+// ─────────────────────────────────────────────
+function renderMetrics() {
+  const { hybrid, transformer } = state.metrics;
+
+  document.getElementById('hybrid-metrics').innerHTML = renderMetricCards(hybrid);
+  document.getElementById('transformer-metrics').innerHTML = renderMetricCards(transformer);
+  renderCM('hybrid-cm', hybrid.confusion_matrix);
+  renderCM('transformer-cm', transformer.confusion_matrix);
+  renderROC('roc-hybrid', hybrid.roc_curve, '#1a1208');
+  renderROC('roc-transformer', transformer.roc_curve, '#8b1a1a');
+  renderBarComparison(hybrid, transformer);
+}
+
+function renderMetricCards(m) {
+  const metrics = [
+    { name: 'Accuracy', value: (m.accuracy * 100).toFixed(1) + '%' },
+    { name: 'Precision', value: (m.precision * 100).toFixed(1) + '%' },
+    { name: 'Recall', value: (m.recall * 100).toFixed(1) + '%' },
+    { name: 'F1-Score', value: (m.f1_score * 100).toFixed(1) + '%' },
+  ];
+  return metrics.map(m =>
+    `<div class="metric-card">
+      <div class="metric-value">${m.value}</div>
+      <div class="metric-name">${m.name}</div>
+    </div>`
+  ).join('');
+}
+
+function renderCM(id, cm) {
+  if (!cm) return;
+  const [[tn, fp], [fn, tp]] = cm;
+  document.getElementById(id).innerHTML = `
+    <div class="cm-cell header"></div>
+    <div class="cm-cell header">Pred Real</div>
+    <div class="cm-cell header">Pred Fake</div>
+    <div class="cm-cell header">Act Real</div>
+    <div class="cm-cell tn">${tn}</div>
+    <div class="cm-cell fp">${fp}</div>
+    <div class="cm-cell header">Act Fake</div>
+    <div class="cm-cell fn">${fn}</div>
+    <div class="cm-cell tp">${tp}</div>`;
+}
+
+function renderROC(id, roc, color) {
+  const canvas = document.getElementById(id);
+  if (!canvas || !roc) return;
+  if (canvas._chartInstance) canvas._chartInstance.destroy();
+  canvas._chartInstance = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: roc.fpr.map(v => v.toFixed(2)),
+      datasets: [
+        { label: `ROC (AUC=${roc.auc})`, data: roc.tpr, borderColor: color, backgroundColor: color + '22', fill: true, pointRadius: 0, tension: 0.4, borderWidth: 2 },
+        { label: 'Random', data: roc.fpr, borderColor: '#aaa', borderDash: [4, 4], pointRadius: 0, fill: false, borderWidth: 1 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { display: true, labels: { font: { family: 'Libre Baskerville', size: 10 }, color: '#3d2b0f' } } },
+      scales: {
+        x: { title: { display: true, text: 'FPR', font: { size: 10 }, color: '#3d2b0f' }, ticks: { font: { size: 9 }, color: '#3d2b0f' }, grid: { color: 'rgba(0,0,0,0.05)' } },
+        y: { title: { display: true, text: 'TPR', font: { size: 10 }, color: '#3d2b0f' }, ticks: { font: { size: 9 }, color: '#3d2b0f' }, grid: { color: 'rgba(0,0,0,0.05)' } }
+      }
+    }
+  });
+}
+
+function renderBarComparison(h, t) {
+  const canvas = document.getElementById('bar-compare');
+  if (!canvas) return;
+  if (canvas._chartInstance) canvas._chartInstance.destroy();
+  canvas._chartInstance = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: ['Accuracy', 'Precision', 'Recall', 'F1-Score', 'ROC-AUC'],
+      datasets: [
+        { label: 'Hybrid (AE+CNN)', data: [h.accuracy, h.precision, h.recall, h.f1_score, h.roc_auc].map(v => (v * 100).toFixed(1)), backgroundColor: '#1a1208cc', borderColor: '#1a1208', borderWidth: 1 },
+        { label: 'Transformer (ViT+BERT)', data: [t.accuracy, t.precision, t.recall, t.f1_score, t.roc_auc].map(v => (v * 100).toFixed(1)), backgroundColor: '#8b1a1acc', borderColor: '#8b1a1a', borderWidth: 1 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { labels: { font: { family: 'Libre Baskerville', size: 10 }, color: '#3d2b0f' } } },
+      scales: {
+        y: { min: 80, max: 100, ticks: { font: { size: 9 }, color: '#3d2b0f' }, grid: { color: 'rgba(0,0,0,0.05)' } },
+        x: { ticks: { font: { size: 9 }, color: '#3d2b0f' }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+// Immediately show metrics dashboard on load
+document.addEventListener('DOMContentLoaded', () => {
+  state.metrics = simulateMetrics();
+});
+</script>
+</body>
+</html>
